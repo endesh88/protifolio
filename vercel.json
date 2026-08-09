@@ -1,5 +1,8 @@
 {
   "version": 2,
+  "framework": "vite",
+  "outputDirectory": "dist",
+  "buildCommand": "npm run build",
   "rewrites": [
     {
       "source": "/api/(.*)",
@@ -10,7 +13,7 @@
       "destination": "/api/index.js"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!api|uploads|assets|.*\\.[a-zA-Z0-9]+$).*)",
       "destination": "/index.html"
     }
   ]
