@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { ArrowLeft, Lock, Mail, ShieldCheck } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { AuroraBackground } from '@/components/AuroraBackground';
 
 export function AdminLogin({ onBack }: { onBack: () => void }) {
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
-  const [email, setEmail] = useState('');
+  const { setSessionToken } = useAuth();
+  const adminEmail = import.meta.env.ADMIN_EMAIL as string | undefined;
+  const adminPassword = import.meta.env.ADMIN_PASSWORD as string | undefined;
+
+  const [email, setEmail] = useState(adminEmail ?? '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -16,15 +20,8 @@ export function AdminLogin({ onBack }: { onBack: () => void }) {
     setLoading(true);
 
     try {
-      if (mode === 'signup') {
-        const { error } = await supabase.auth.signUp({ email, password });
-        if (error) throw error;
-        const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-        if (signInError) throw signInError;
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-      }
+      const data = await api.login(email, password);
+      setSessionToken(data.token);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed');
     } finally {
@@ -46,21 +43,14 @@ export function AdminLogin({ onBack }: { onBack: () => void }) {
         </button>
 
         <div className="gradient-border rounded-2xl glass-strong p-8">
-          {/* Icon */}
           <div className="flex justify-center mb-6">
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-accent-500 to-emerald-accent-600 text-base-950">
               <ShieldCheck size={26} />
             </span>
           </div>
 
-          <h1 className="text-2xl font-bold text-white mb-1 text-center">
-            {mode === 'signin' ? 'Welcome Back' : 'Create Account'}
-          </h1>
-          <p className="text-sm text-base-400 mb-6 text-center">
-            {mode === 'signin'
-              ? 'Sign in to manage your portfolio.'
-              : 'Create your account to start managing content.'}
-          </p>
+          <h1 className="text-2xl font-bold text-white mb-1 text-center">Admin Sign In</h1>
+          <p className="text-sm text-base-400 mb-6 text-center">Sign in to manage your portfolio.</p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
@@ -106,22 +96,9 @@ export function AdminLogin({ onBack }: { onBack: () => void }) {
               className="group relative w-full py-3 rounded-lg bg-gradient-to-r from-teal-accent-500 to-emerald-accent-500 hover:from-teal-accent-400 hover:to-emerald-accent-400 disabled:opacity-50 text-base-950 font-semibold text-sm overflow-hidden transition-all"
             >
               <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/30 to-transparent group-hover:translate-x-full transition-transform duration-700" />
-              {loading ? 'Please wait...' : mode === 'signin' ? 'Sign In' : 'Create Account'}
+              {loading ? 'Please wait...' : 'Sign In'}
             </button>
           </form>
-
-          <p className="mt-6 text-center text-sm text-base-400">
-            {mode === 'signin' ? "Don't have an account? " : 'Already have an account? '}
-            <button
-              onClick={() => {
-                setMode(mode === 'signin' ? 'signup' : 'signin');
-                setError(null);
-              }}
-              className="text-teal-accent-400 hover:text-teal-accent-300 font-medium"
-            >
-              {mode === 'signin' ? 'Sign up' : 'Sign in'}
-            </button>
-          </p>
         </div>
       </div>
     </div>

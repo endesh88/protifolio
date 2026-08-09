@@ -15,12 +15,14 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { supabase, type Profile, type Project, type Skill } from '@/lib/supabase';
+import { api, type Profile, type Project, type Skill } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { AuroraBackground } from '@/components/AuroraBackground';
 
 type Tab = 'profile' | 'projects' | 'skills' | 'cv';
 
 export function AdminDashboard({ onExit }: { onExit: () => void }) {
+  const { logout } = useAuth();
   const [tab, setTab] = useState<Tab>('profile');
   const [profile, setProfile] = useState<Profile | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -33,19 +35,24 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
 
   async function loadData() {
     setLoading(true);
-    const [pRes, projRes, sRes] = await Promise.all([
-      supabase.from('profile').select('*').eq('id', 1).maybeSingle(),
-      supabase.from('projects').select('*').order('sort_order', { ascending: true }),
-      supabase.from('skills').select('*').order('sort_order', { ascending: true }),
-    ]);
-    setProfile(pRes.data);
-    setProjects(projRes.data ?? []);
-    setSkills(sRes.data ?? []);
-    setLoading(false);
+    try {
+      const [pRes, projRes, sRes] = await Promise.all([
+        api.getProfile().catch(() => null),
+        api.getProjects().catch(() => []),
+        api.getSkills().catch(() => []),
+      ]);
+      setProfile(pRes);
+      setProjects(projRes);
+      setSkills(sRes);
+    } catch (err) {
+      console.error('Failed to load dashboard data:', err);
+    } finally {
+      setLoading(false);
+    }
   }
 
-  const handleSignOut = async () => {
-    await supabase.auth.signOut();
+  const handleSignOut = () => {
+    logout();
     onExit();
   };
 
@@ -134,9 +141,8 @@ function ProfileEditor({ profile, onSaved }: { profile: Profile; onSaved: () => 
 
   const handleSave = async () => {
     setSaving(true);
-    const { error } = await supabase
-      .from('profile')
-      .update({
+    try {
+      await api.updateProfile({
         name: form.name,
         title: form.title,
         bio: form.bio,
@@ -147,14 +153,14 @@ function ProfileEditor({ profile, onSaved }: { profile: Profile; onSaved: () => 
         github_url: form.github_url,
         linkedin_url: form.linkedin_url,
         website_url: form.website_url,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', 1);
-    setSaving(false);
-    if (!error) {
+      });
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
       onSaved();
+    } catch (err) {
+      console.error('Failed to save profile:', err);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -308,7 +314,7 @@ function ProjectsManager({
                 <button
                   onClick={async () => {
                     if (!confirm(`Delete "${p.title}"?`)) return;
-                    await supabase.from('projects').delete().eq('id', p.id);
+                    await api.deleteProject(p.id);
                     onChanged();
                   }}
                   className="p-2 text-base-400 hover:text-rose-accent-400 transition-colors"
@@ -350,7 +356,22 @@ function ProjectModal({
   const [form, setForm] = useState(project);
   const [techInput, setTechInput] = useState(project.tech_stack.join(', '));
   const [saving, setSaving] = useState(false);
+  const [uploadingImg, setUploadingImg] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const imgInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImageUpload = async (file: File) => {
+    setUploadingImg(true);
+    setError(null);
+    try {
+      const { url } = await api.uploadImage(file);
+      setForm((f) => ({ ...f, image_url: url }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Image upload failed');
+    } finally {
+      setUploadingImg(false);
+    }
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -365,14 +386,17 @@ function ProjectModal({
       featured: form.featured,
       sort_order: form.sort_order,
     };
-    const { error } = isNew
-      ? await supabase.from('projects').insert(payload)
-      : await supabase.from('projects').update(payload).eq('id', form.id);
-    setSaving(false);
-    if (error) {
-      setError(error.message);
-    } else {
+    try {
+      if (isNew) {
+        await api.createProject(payload);
+      } else {
+        await api.updateProject(form.id, payload);
+      }
       onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Save failed');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -411,16 +435,44 @@ function ProjectModal({
               className="input"
               value={techInput}
               onChange={(e) => setTechInput(e.target.value)}
-              placeholder="React, Node, PostgreSQL"
+              placeholder="React, Node, MongoDB"
             />
           </Field>
-          <Field label="Image URL">
-            <input
-              className="input"
-              value={form.image_url ?? ''}
-              onChange={(e) => setForm({ ...form, image_url: e.target.value })}
-              placeholder="https://..."
-            />
+          <Field label="Project Cover Image">
+            <div className="space-y-2">
+              <div className="flex gap-2">
+                <input
+                  className="input flex-1"
+                  value={form.image_url ?? ''}
+                  onChange={(e) => setForm({ ...form, image_url: e.target.value })}
+                  placeholder="Paste URL or upload local image..."
+                />
+                <input
+                  ref={imgInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleImageUpload(file);
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => imgInputRef.current?.click()}
+                  disabled={uploadingImg}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-base-800 hover:bg-base-700 text-white text-xs font-medium border border-white/10 shrink-0 transition-colors"
+                >
+                  <Upload size={14} />
+                  {uploadingImg ? 'Uploading...' : 'Upload Image'}
+                </button>
+              </div>
+              {form.image_url && (
+                <div className="relative h-32 rounded-lg overflow-hidden border border-white/10 bg-base-950/50 flex items-center justify-center">
+                  <img src={form.image_url} alt="Project Preview" className="h-full w-full object-cover" />
+                </div>
+              )}
+            </div>
           </Field>
           <div className="grid grid-cols-2 gap-4">
             <Field label="Live URL">
@@ -495,15 +547,20 @@ function SkillsManager({ skills, onChanged }: { skills: Skill[]; onChanged: () =
   const handleAdd = async () => {
     if (!newName.trim() || !newCategory.trim()) return;
     setAdding(true);
-    await supabase.from('skills').insert({
-      name: newName.trim(),
-      category: newCategory.trim(),
-      sort_order: skills.length,
-    });
-    setNewName('');
-    setNewCategory('');
-    setAdding(false);
-    onChanged();
+    try {
+      await api.createSkill({
+        name: newName.trim(),
+        category: newCategory.trim(),
+        sort_order: skills.length,
+      });
+      setNewName('');
+      setNewCategory('');
+      onChanged();
+    } catch (err) {
+      console.error('Failed to add skill:', err);
+    } finally {
+      setAdding(false);
+    }
   };
 
   const categories = Array.from(new Set(skills.map((s) => s.category)));
@@ -566,7 +623,7 @@ function SkillsManager({ skills, onChanged }: { skills: Skill[]; onChanged: () =
                       {s.name}
                       <button
                         onClick={async () => {
-                          await supabase.from('skills').delete().eq('id', s.id);
+                          await api.deleteSkill(s.id);
                           onChanged();
                         }}
                         className="text-base-500 hover:text-rose-accent-400 transition-colors"
@@ -599,24 +656,8 @@ function CvManager({ profile, onSaved }: { profile: Profile; onSaved: () => void
     setSuccess(false);
 
     try {
-      const ext = file.name.split('.').pop() ?? 'pdf';
-      const path = `cv-${Date.now()}.${ext}`;
-
-      const { error: upErr } = await supabase.storage.from('cv').upload(path, file, {
-        contentType: file.type,
-        upsert: true,
-      });
-      if (upErr) throw upErr;
-
-      const { data: urlData } = supabase.storage.from('cv').getPublicUrl(path);
-      const cvUrl = urlData.publicUrl;
-
-      const { error: dbErr } = await supabase
-        .from('profile')
-        .update({ cv_url: cvUrl, updated_at: new Date().toISOString() })
-        .eq('id', 1);
-      if (dbErr) throw dbErr;
-
+      const { url } = await api.uploadCV(file);
+      await api.updateProfile({ cv_url: url });
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
       onSaved();
@@ -630,9 +671,7 @@ function CvManager({ profile, onSaved }: { profile: Profile; onSaved: () => void
   const handleDelete = async () => {
     if (!profile.cv_url) return;
     if (!confirm('Remove the current CV?')) return;
-    const path = profile.cv_url.split('/cv/').pop();
-    if (path) await supabase.storage.from('cv').remove([path]);
-    await supabase.from('profile').update({ cv_url: null }).eq('id', 1);
+    await api.updateProfile({ cv_url: null });
     onSaved();
   };
 

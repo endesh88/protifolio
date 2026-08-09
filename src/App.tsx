@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from '@/lib/auth';
-import { supabase, type Profile, type Project, type Skill } from '@/lib/supabase';
+import { api, type Profile, type Project, type Skill } from '@/lib/api';
 import { PortfolioPage } from '@/pages/PortfolioPage';
 import { AdminLogin } from '@/pages/AdminLogin';
 import { AdminDashboard } from '@/pages/AdminDashboard';
 
 type Route = 'portfolio' | 'admin';
+
+function getRouteFromLocation(): Route {
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  if (path === '/admin' || window.location.hash === '#admin') return 'admin';
+  return 'portfolio';
+}
 
 function AppContent() {
   const { session, loading } = useAuth();
@@ -16,38 +22,46 @@ function AppContent() {
   const [dataLoading, setDataLoading] = useState(true);
 
   const loadData = useCallback(async () => {
-    const [pRes, projRes, sRes] = await Promise.all([
-      supabase.from('profile').select('*').eq('id', 1).maybeSingle(),
-      supabase.from('projects').select('*').order('sort_order', { ascending: true }),
-      supabase.from('skills').select('*').order('sort_order', { ascending: true }),
-    ]);
-    setProfile(pRes.data);
-    setProjects(projRes.data ?? []);
-    setSkills(sRes.data ?? []);
-    setDataLoading(false);
+    try {
+      const [pRes, projRes, sRes] = await Promise.all([
+        api.getProfile().catch(() => null),
+        api.getProjects().catch(() => []),
+        api.getSkills().catch(() => []),
+      ]);
+      setProfile(pRes);
+      setProjects(projRes);
+      setSkills(sRes);
+    } catch (err) {
+      console.error('Failed to load portfolio data:', err);
+    } finally {
+      setDataLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  // Sync route with URL hash
+  // Sync route with URL changes
   useEffect(() => {
     const sync = () => {
-      setRoute(window.location.hash === '#admin' ? 'admin' : 'portfolio');
+      setRoute(getRouteFromLocation());
     };
     sync();
+    window.addEventListener('popstate', sync);
     window.addEventListener('hashchange', sync);
-    return () => window.removeEventListener('hashchange', sync);
+    return () => {
+      window.removeEventListener('popstate', sync);
+      window.removeEventListener('hashchange', sync);
+    };
   }, []);
 
-  const goAdmin = () => {
-    window.location.hash = '#admin';
-    setRoute('admin');
-  };
-
   const goPortfolio = () => {
-    window.location.hash = '';
+    if (window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+    } else if (window.location.hash) {
+      window.history.pushState({}, '', '/');
+    }
     setRoute('portfolio');
     window.scrollTo(0, 0);
   };
@@ -56,7 +70,10 @@ function AppContent() {
     return (
       <div className="relative min-h-screen flex items-center justify-center bg-base-950">
         <div className="relative flex flex-col items-center gap-4">
-          <span className="h-10 w-10 rounded-full border-2 border-teal-accent-500 border-t-transparent animate-spin-slow" style={{ animationDuration: '0.8s' }} />
+          <span
+            className="h-10 w-10 rounded-full border-2 border-teal-accent-500 border-t-transparent animate-spin-slow"
+            style={{ animationDuration: '0.8s' }}
+          />
           <div className="text-base-400 text-sm font-mono">Loading...</div>
         </div>
       </div>
@@ -68,14 +85,7 @@ function AppContent() {
     return <AdminDashboard onExit={goPortfolio} />;
   }
 
-  return (
-    <PortfolioPage
-      profile={profile}
-      projects={projects}
-      skills={skills}
-      onAdminClick={goAdmin}
-    />
-  );
+  return <PortfolioPage profile={profile} projects={projects} skills={skills} />;
 }
 
 export default function App() {

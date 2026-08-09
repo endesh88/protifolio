@@ -1,32 +1,48 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import type { Session } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
+import { getAuthToken, clearAuthToken } from '@/lib/api';
 
 type AuthContextType = {
-  session: Session | null;
+  session: { token: string } | null;
   loading: boolean;
+  logout: () => void;
+  setSessionToken: (token: string) => void;
 };
 
-const AuthContext = createContext<AuthContextType>({ session: null, loading: true });
+const AuthContext = createContext<AuthContextType>({
+  session: null,
+  loading: true,
+  logout: () => {},
+  setSessionToken: () => {},
+});
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<{ token: string } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setLoading(false);
-    });
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      setSession(newSession);
-    });
-
-    return () => listener.subscription.unsubscribe();
+    const token = getAuthToken();
+    if (token) {
+      setSession({ token });
+    } else {
+      setSession(null);
+    }
+    setLoading(false);
   }, []);
 
-  return <AuthContext.Provider value={{ session, loading }}>{children}</AuthContext.Provider>;
+  const logout = () => {
+    clearAuthToken();
+    setSession(null);
+  };
+
+  const setSessionToken = (token: string) => {
+    setSession({ token });
+  };
+
+  return (
+    <AuthContext.Provider value={{ session, loading, logout, setSessionToken }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {

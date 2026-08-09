@@ -14,19 +14,17 @@ export function PortfolioPage({
   profile,
   projects,
   skills,
-  onAdminClick,
 }: {
   profile: Profile | null;
   projects: Project[];
   skills: Skill[];
-  onAdminClick: () => void;
 }) {
   return (
     <div className="relative min-h-screen">
       <AuroraBackground />
       <CursorGlow />
       <ScrollProgress />
-      <Navbar name={profile?.name ?? 'Portfolio'} onAdminClick={onAdminClick} />
+      <Navbar name={profile?.name ?? 'Portfolio'} />
       <main>
         <Hero profile={profile} />
         <About profile={profile} projects={projects} skills={skills} />

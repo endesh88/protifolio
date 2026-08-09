@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Menu, X, Lock } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 
 const links = [
   { href: '#home', label: 'Home' },
@@ -9,7 +9,7 @@ const links = [
   { href: '#contact', label: 'Contact' },
 ];
 
-export function Navbar({ name, onAdminClick }: { name: string; onAdminClick: () => void }) {
+export function Navbar({ name }: { name: string }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState('#home');
@@ -72,17 +72,6 @@ export function Navbar({ name, onAdminClick }: { name: string; onAdminClick: () 
           ))}
         </ul>
 
-        {/* Admin button */}
-        <div className="hidden md:block">
-          <button
-            onClick={onAdminClick}
-            className="group inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-medium text-base-300 hover:text-white hover:border-teal-accent-500/40 hover:bg-teal-accent-500/10 transition-all duration-300"
-          >
-            <Lock size={13} className="transition-transform group-hover:scale-110" />
-            Admin
-          </button>
-        </div>
-
         {/* Mobile toggle */}
         <button
           className="md:hidden text-base-200 p-2"
@@ -115,18 +104,6 @@ export function Navbar({ name, onAdminClick }: { name: string; onAdminClick: () 
               </a>
             </li>
           ))}
-          <li>
-            <button
-              onClick={() => {
-                setOpen(false);
-                onAdminClick();
-              }}
-              className="flex w-full items-center gap-2 rounded-lg px-4 py-2.5 text-sm text-base-300 hover:text-white hover:bg-white/5 transition-colors"
-            >
-              <Lock size={14} />
-              Admin
-            </button>
-          </li>
         </ul>
       </div>
     </header>

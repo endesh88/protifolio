@@ -14,7 +14,7 @@ export function About({ profile, projects, skills }: { profile: Profile | null; 
   ];
   const bio =
     profile?.bio ||
-    'A passionate full-stack engineer dedicated to building scalable, user-centric applications. I specialize in modern web technologies and love turning complex problems into elegant, maintainable solutions.';
+    'I am a high-impact Full-Stack Software Engineer dedicated to crafting end-to-end web applications with sleek user experiences and rock-solid backend architectures. Specialized in React, TypeScript, Node.js, Express, and MongoDB, I bridge the gap between intuitive UI design and scalable server-side systems. From architecting RESTful APIs and database schemas to optimizing web performance, I focus on delivering clean, maintainable, and production-ready software solutions.';
   const initials = getInitials(profile?.name ?? 'Profile');
 
   return (
@@ -81,9 +81,10 @@ export function About({ profile, projects, skills }: { profile: Profile | null; 
                 <p className="relative text-lg leading-relaxed text-base-200">{bio}</p>
 
                 <div className="mt-8 flex flex-wrap items-center gap-3 text-sm text-base-300">
-                  <span className="rounded-full border border-white/10 bg-white/5 px-4 py-2">Clean UI</span>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-4 py-2">Modern React</span>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-4 py-2">PostgreSQL</span>
+                  <span className="rounded-full border border-white/10 bg-white/5 px-4 py-2">Full-Stack Architecture</span>
+                  <span className="rounded-full border border-white/10 bg-white/5 px-4 py-2">React & TypeScript</span>
+                  <span className="rounded-full border border-white/10 bg-white/5 px-4 py-2">Node.js & Express</span>
+                  <span className="rounded-full border border-white/10 bg-white/5 px-4 py-2">MongoDB & REST APIs</span>
                 </div>
 
                 <a

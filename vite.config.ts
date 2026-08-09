@@ -4,9 +4,22 @@ import { defineConfig } from 'vite';
 
 // https://vite.dev/config/
 export default defineConfig({
+  envPrefix: ['VITE_', 'ADMIN_'],
   plugins: [react(), tailwindcss()],
   resolve: {
     tsconfigPaths: true,
+  },
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+      },
+      '/uploads': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+      },
+    },
   },
   optimizeDeps: {
     exclude: ['lucide-react'],
